@@ -368,7 +368,7 @@ window.DATA={
    "ster": 1,
    "titel": "Typfout in de hostnaam van de binding",
    "breek": "Set-WebBinding -Name Intranet -BindingInformation \"*:80:intranet.demo.local\" -PropertyName HostHeader -Value intranet.demo.locl",
-   "symptoom": "Resolve-DnsName klopt, poort 80 is open, maar http://intranet.demo.local geeft 400 Bad Request (Invalid Hostname).",
+   "symptoom": "Resolve-DnsName klopt, poort 80 is open, maar http://intranet.demo.local geeft 404 Not Found (geen binding past bij de Host-header).",
    "laag": "Binding",
    "oplossing": "Get-WebBinding -Name Intranet tonen en de hostnaam corrigeren met Set-WebBinding."
   },
