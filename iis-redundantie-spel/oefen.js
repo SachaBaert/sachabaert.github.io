@@ -13,7 +13,7 @@ window.POOL=[
    },
    {
     "o": "Een hostnaam in de IIS-binding",
-    "why": "Een bindingsfout geeft een HTTP-foutpagina (bv. 400), geen time-out."
+    "why": "Een bindingsfout geeft een HTTP-foutpagina (bv. 404), geen time-out."
    },
    {
     "o": "Een eigen application pool voor de site",
@@ -26,16 +26,16 @@ window.POOL=[
   "t": "IIS",
   "s": "Site Intranet heeft de binding http *:80:intranet.demo.local. Default Web Site is gestopt. Het A-record intranet.demo.local → 10.0.30.10 klopt en poort 80 is bereikbaar.",
   "q": "Wat toont de browser op CL01 bij http://10.0.30.10?",
-  "a": "400 Bad Request met de melding Invalid Hostname",
-  "aw": "De Host-header is het IP-adres. Geen enkele binding past bij die hostnaam, dus weigert IIS de aanvraag met 400.",
+  "a": "404 Not Found",
+  "aw": "De Host-header is het IP-adres. Geen enkele binding past bij die hostnaam, dus antwoordt IIS (op Server 2025) met 404.",
   "w": [
    {
     "o": "De pagina van de site Intranet",
     "why": "Die site antwoordt alleen op de hostnaam intranet.demo.local, niet op het IP-adres."
    },
    {
-    "o": "404 Not Found",
-    "why": "404 betekent dat een site antwoordt maar de pagina niet vindt. Hier past geen enkele site."
+    "o": "400 Bad Request",
+    "why": "400 volgt bij een misvormde aanvraag. Deze aanvraag is correct gevormd; er past alleen geen binding bij."
    },
    {
     "o": "Een time-out",
@@ -163,7 +163,7 @@ window.POOL=[
   "w": [
    {
     "o": "400 Bad Request",
-    "why": "400 volgt bij een aanvraag die bij geen binding past."
+    "why": "400 wijst op een misvormde aanvraag."
    },
    {
     "o": "403 Forbidden",
