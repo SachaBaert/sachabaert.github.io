@@ -441,6 +441,10 @@
     return c + "$ ls /mnt/remote\nremotehelp.txt\n$ echo 'test' > /mnt/remote/test.txt\n$ ls -l /mnt/remote\n-rwxr-xr-x 1 student student 18 Dec 14 10:12 remotehelp.txt\n-rwxr-xr-x 1 student student  5 Dec 14 10:14 test.txt";
   }
   var CMDS = [
+    { id: "user", t: "0 · Symptoom: vraag het commando", c: "exact commando + foutmelding van remotehelp", cost: 1, zero: 1, out: function (st) {
+      if (st.path === "slash") return "$ smbclient \\\\192.168.100.11\\Remote -U remotehelp\n\\192.168.100.11Remote: Not enough '\\' characters in service";
+      if (st.path === "typo") return "$ smbclient //192.168.100.11/Remot -U remotehelp\nPassword for [WORKGROUP\\remotehelp]:\ntree connect failed: NT_STATUS_BAD_NETWORK_NAME";
+      return mountOut(st); } },
     { id: "vm", t: "VM-instellingen bekijken", c: "Settings › Network Adapter (beide VM's)", cost: 2, out: function (st) { return "W11_64   Network Adapter: Custom (" + st.winNet + ")   Connected: " + (st.winConn ? "ja" : "NEE") + "\nLinux    Network Adapter: Custom (VMnet1)   Connected: ja"; } },
     { id: "ipc", t: "Adres Windows", c: "ipconfig", cost: 1, out: function (st) {
       var c = "PS C:\\> ipconfig\n\nEthernet adapter Ethernet0:\n\n";
@@ -469,18 +473,22 @@
     { id: "mnt", t: "Remote koppelen en schrijven", c: "sudo mount -t cifs … ; echo > test.txt", cost: 3, out: mountOut },
     { id: "sacc", t: "Share-machtigingen Remote", c: "Get-SmbShareAccess -Name Remote", cost: 1, out: function (st) { return "PS C:\\> Get-SmbShareAccess -Name Remote\n\nName   ScopeName AccountName AccessControlType AccessRight\n----   --------- ----------- ----------------- -----------\nRemote *         Everyone    Allow             " + st.share; } },
     { id: "icacls", t: "NTFS-machtigingen Remote", c: "icacls C:\\Bedrijfsdata\\Remote", cost: 1, out: function () { return "PS C:\\> icacls C:\\Bedrijfsdata\\Remote\nC:\\Bedrijfsdata\\Remote BUILTIN\\Administrators:(I)(OI)(CI)(F)\n                       NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)\n                       PC01\\RemoteControl:(OI)(CI)(M)\n\nSuccessfully processed 1 files; Failed processing 0 files"; } },
-    { id: "grp", t: "Leden van RemoteControl", c: "Get-LocalGroupMember RemoteControl", cost: 1, out: function (st) { return "PS C:\\> Get-LocalGroupMember -Group 'RemoteControl'\n" + (st.member ? "\nObjectClass Name             PrincipalSource\n----------- ----             ---------------\nUser        PC01\\remotehelp  Local" : "\nPS C:\\>"); } },
-    { id: "user", t: "Vraag remotehelp om het commando", c: "exact commando en foutmelding", cost: 2, out: function (st) {
-      if (st.path === "slash") return "$ smbclient \\\\192.168.100.11\\Remote -U remotehelp\n\\192.168.100.11Remote: Not enough '\\' characters in service";
-      if (st.path === "typo") return "$ smbclient //192.168.100.11/Remot -U remotehelp\nPassword for [WORKGROUP\\remotehelp]:\ntree connect failed: NT_STATUS_BAD_NETWORK_NAME";
-      return mountOut(st); } }
+    { id: "grp", t: "Leden van RemoteControl", c: "Get-LocalGroupMember RemoteControl", cost: 1, out: function (st) { return "PS C:\\> Get-LocalGroupMember -Group 'RemoteControl'\n" + (st.member ? "\nObjectClass Name             PrincipalSource\n----------- ----             ---------------\nUser        PC01\\remotehelp  Local" : "\nPS C:\\>"); } }
   ];
+  var HINT = {
+    laag: "De pakketten raken niet eens tot bij de dienst op Windows. Begin onderaan de ladder: trede 1 (kabel) en 2 (adres), en bewijs het met ping (trede 3).",
+    fw: "Een time-out: Windows is er wel, maar antwoordt niet. Dat ruikt naar trede 4. Vergelijk ping in beide richtingen.",
+    dienst: "Connection refused: de host antwoordt, maar er luistert niets op SMB. Kijk naar trede 5.",
+    rechten: "De server antwoordt en weigert je: dat is trede 6. Welk slot is het: aanmelding, share of NTFS?",
+    client: "De fout ontstaat aan de kant van Linux of in het commando zelf: trede 7. Vergelijk het commando letter voor letter met het labo."
+  };
+  var HINTOF = { vmnet: "laag", conn: "laag", apipa: "laag", net: "laag", "public": "fw", rules: "fw", server: "dienst", pw: "rechten", share: "rechten", ntfs: "rechten", cifs: "client", slash: "client", typo: "client" };
   function playStoring(started) {
     clear(); crumb.textContent = "Eindbaas · Storingsdienst";
     var w = wrap();
     if (!started) return intro(w, "🚨", "Storingsdienst", [
       "De telefoon gaat. <b>remotehelp</b> werkt op de Linux-werkpost en wil in de share <b>Remote</b> op W11_64. Telkens is er <b>één</b> ding stuk.",
-      "Onderzoek met commando's: elk commando kost <b>minuten</b> van je budget (20 min per storing). Stel daarna je <b>diagnose</b>: op welke trede van de diagnoseladder zit het probleem, en wat is de oplossing? Een foute diagnose kost 4 minuten.",
+      "Begin zoals in het echt bij <b>trede 0: het symptoom</b>. Vraag remotehelp het exacte commando en de foutmelding (1 min, +50 bonus als je daarmee start). Dat toont wat er misgaat, niet waarom. Onderzoek daarna met commando's: elk commando kost <b>minuten</b> van je budget (20 min per storing). Vast? Een hint koppelt de foutmelding aan een trede (2 min). Stel daarna je <b>diagnose</b>: op welke trede van de diagnoseladder zit het probleem, en wat is de oplossing? Een foute diagnose kost 4 minuten.",
       "Punten = 100 + 10 per minuut die je overhoudt. Werk van onder naar boven: kabel, adres, bereikbaar, firewall, dienst, rechten, client."
     ], function () { playStoring(true); }, store("best.storing"));
     var list = shuffle(D.faults).slice(0, 5);
@@ -494,21 +502,32 @@
       var clock = el("div", { class: "hud", style: "background:#A6090F" }); area.appendChild(clock);
       function drawClock() { clock.innerHTML = ""; clock.appendChild(el("span", { text: "⏱️ Budget" })); clock.appendChild(el("span", { class: "sp" })); clock.appendChild(el("span", { class: "pts", text: Math.max(0, mins) + " min" })); }
       drawClock();
-      var lad = el("details", { class: "card" }, [el("summary", { html: "<b>🪜 Diagnoseladder</b> <span class='muted small'>(tik om te openen)</span>" }), el("div", { class: "ladder mt" }, D.ladder.map(function (l, i) { return el("div", { html: "<b>" + (i + 1) + "</b>" + l[0] + " · <span class='muted small'>" + l[1] + "</span>" }); }))]);
+      var lad = el("details", { class: "card" }, [el("summary", { html: "<b>🪜 Diagnoseladder</b> <span class='muted small'>(tik om te openen)</span>" }), el("div", { class: "ladder mt" }, [el("div", { style: "border-left-color:#000", html: "<b>0</b>" + D.ladder0[0] + " · <span class='muted small'>" + D.ladder0[1] + "</span>" })].concat(D.ladder.map(function (l, i) { return el("div", { html: "<b>" + (i + 1) + "</b>" + l[0] + " · <span class='muted small'>" + l[1] + "</span>" }); })))]);
       area.appendChild(lad);
       area.appendChild(el("h2", { text: "Onderzoek" }));
       var cmds = el("div", { class: "cmds" });
-      var term = el("div", { class: "term", "aria-live": "polite", text: "Kies een commando om het uit te voeren." });
+      var term = el("div", { class: "term", "aria-live": "polite", text: "Kies een commando om het uit te voeren. Tip: begin bij trede 0, het symptoom." });
+      var hintB = el("button", { class: "cmd", style: "border-color:#919E2C", onclick: function () {
+        if (over) return;
+        if (!used.hint) { mins -= 2; used.hint = 1; hintB.classList.add("used"); drawClock(); }
+        term.textContent = "💡 Hint\n" + HINT[HINTOF[f.id]].replace(/(.{1,70})(\s|$)/g, "$1\n");
+        term.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (mins <= 0) lose();
+      } }, [el("span", { class: "cost", text: "2 min" }), el("b", { text: "💡 Hint: welke trede?" }), el("span", { class: "c", text: "koppelt de foutmelding aan de ladder" })]);
+      var firstZero = null;
       CMDS.forEach(function (c) {
         var b = el("button", { class: "cmd", onclick: function () {
           if (over) return;
+          if (firstZero === null) firstZero = !!c.zero;
           if (!used[c.id]) { mins -= c.cost; used[c.id] = 1; b.classList.add("used"); drawClock(); }
           term.textContent = c.out(st).replace(/\t/g, "    ");
           term.scrollIntoView({ behavior: "smooth", block: "nearest" });
           if (mins <= 0) lose();
         } }, [el("span", { class: "cost", text: c.cost + " min" }), el("b", { text: c.t }), el("span", { class: "c", text: c.c })]);
+        if (c.zero) b.style.borderColor = "#000";
         cmds.appendChild(b);
       });
+      cmds.appendChild(hintB);
       area.appendChild(cmds); area.appendChild(term);
       area.appendChild(el("h2", { text: "Diagnose" }));
       var tr = null, fx = null;
@@ -530,8 +549,9 @@
         fbBox.innerHTML = "";
         if (okT && okF) {
           over = true; solved++;
-          var gain = Math.round((100 + 10 * mins) * o.combo); o.pts += gain; floatText("+" + gain); o.combo = Math.min(o.combo + 1, 3); o.draw();
-          fbBox.appendChild(fb(true, "Opgelost met nog " + mins + " min over", f.e));
+          var bonus = firstZero ? 50 : 0;
+          var gain = Math.round((100 + bonus + 10 * mins) * o.combo); o.pts += gain; floatText("+" + gain); o.combo = Math.min(o.combo + 1, 3); o.draw();
+          fbBox.appendChild(fb(true, "Opgelost met nog " + mins + " min over" + (bonus ? " · +50 bonus: je begon bij het symptoom" : ""), f.e + (bonus ? "" : "<br><i>Tip: begin altijd met trede 0, het exacte commando en de foutmelding. Dat levert 50 bonuspunten op.</i>")));
           endBtns();
         } else {
           mins -= 4; drawClock(); o.combo = 1; o.draw();
